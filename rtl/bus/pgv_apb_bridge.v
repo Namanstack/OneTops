@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_apb_bridge.v -- core (clk_per) -> AON APB (clk_aon) bridge (v1.2 s.3)
-// Owner: Sanskriti.   Status: STUB (ports frozen)
+// Status: STUB (ports frozen)
 //
 // The stub answers every core access after 1 cycle with rdata = 0 and
 // never drives the APB. AON registers are NOT reachable until this is done.

@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_mems.v -- Boot ROM, IMEM, DMEM behavioural models (v1.2 sections 4-5)
-// Owner: Vijaykumar (wrappers).   Status: SIM MODELS
+// Status: SIM MODELS
 // For tape-out, replace the arrays with SCL/VSI SRAM macros inside these
 // same modules (ports stay). All reads are synchronous, 1-cycle latency.
 // =============================================================================

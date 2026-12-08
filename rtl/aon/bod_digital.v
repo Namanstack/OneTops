@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // bod_digital.v -- PLACEHOLDER ONLY
-// Owner: Bharat.   >>> REPLACE THIS FILE with your tested bod_digital.v <<<
+// >>> REPLACE THIS FILE with your tested bod_digital.v <<<
 // (the one from bod_block.zip: 33/33 tests + formal proof).
 // Ports below match that file exactly, so the swap needs no other change.
 // This placeholder is a simplified model just so the chip compiles.

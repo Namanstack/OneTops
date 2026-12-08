@@ -32,23 +32,23 @@ Expected last line: `RESULT: PASS`. Needs Icarus Verilog 11+ and GTKWave.
 | `sw/boot/` | Boot ROM program and `boot.hex` |
 | `formal/` | SymbiYosys `.sby` files |
 
-## Block status and owners
+## Block status
 
-| File | Owner | Status |
-| --- | --- | --- |
-| `aon/pgv_pmu.v` | Siddhi | STUB: write the body |
-| `aon/pgv_wdt.v` | Kartik | STUB |
-| `aon/pgv_wake_timer.v` | Kartik / Bharat | STUB |
-| `clkrst/pgv_reset_ctrl.v` | Kartik | STARTER: works, finish TODOs + testbench |
-| `aon/bod_digital.v` | Bharat | PLACEHOLDER: replace with the tested file |
-| `aon/pgv_bod_apb.v` | Bharat | STARTER: check offsets, add testbench |
-| `aon/pgv_sys.v` | Vijaykumar | STARTER: confirm offsets, add APB_STATUS |
-| `bus/pgv_bus.v`, `mem/pgv_mems.v` | Vijaykumar | COMPLETE v1 / sim models |
-| `bus/pgv_apb_bridge.v` | Sanskriti | STUB |
-| `periph/pgv_uart.v` | Sanskriti | STUB |
-| `aon/pgv_apb_decode.v` | Sanskriti | COMPLETE |
-| `core/pgv_core.v` | Naman, Krish | STUB: plug in the existing pipeline |
-| `sw/boot/boot.hex` | Sysha | PLACEHOLDER |
+| File | Status |
+| --- | --- |
+| `aon/pgv_pmu.v` | STUB: write the body |
+| `aon/pgv_wdt.v` | STUB |
+| `aon/pgv_wake_timer.v` | STUB |
+| `clkrst/pgv_reset_ctrl.v` | STARTER: works, finish TODOs + testbench |
+| `aon/bod_digital.v` | PLACEHOLDER: replace with the tested file |
+| `aon/pgv_bod_apb.v` | STARTER: check offsets, add testbench |
+| `aon/pgv_sys.v` | STARTER: confirm offsets, add APB_STATUS |
+| `bus/pgv_bus.v`, `mem/pgv_mems.v` | COMPLETE v1 / sim models |
+| `bus/pgv_apb_bridge.v` | STUB |
+| `periph/pgv_uart.v` | STUB |
+| `aon/pgv_apb_decode.v` | COMPLETE |
+| `core/pgv_core.v` | STUB: plug in the existing pipeline |
+| `sw/boot/boot.hex` | PLACEHOLDER |
 
 Each stub's header has the TODO checklist taken from v1.2.
 

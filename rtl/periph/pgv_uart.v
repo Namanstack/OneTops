@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_uart.v -- UART, 8N1, word-only registers (v1.2 section 8)
-// Owner: Sanskriti.   Status: STUB (ports frozen)
+// Status: STUB (ports frozen)
 //
 // TODO(owner):
 //   [ ] Registers: DATA (TX write / RX read), STATUS (TX_BUSY, RX_VALID, errors),

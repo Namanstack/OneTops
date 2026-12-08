@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_wake_timer.v -- shared prescaler + one-shot wake timer (v1.2 section 7)
-// Owner: Kartik / Bharat.   Status: STUB (ports frozen)
+// Status: STUB (ports frozen)
 //
 // The stub never fires a wake event but does produce a tick (prescaler /1).
 //

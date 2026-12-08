@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_wdt.v -- Windowed watchdog, 3 stages (v1.2 section 6)
-// Owner: Kartik.   Status: STUB (ports frozen, body to be written)
+// Status: STUB (ports frozen, body to be written)
 //
 // The stub never escalates and always grants sleep_ack.
 //

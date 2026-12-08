@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_sys.v -- SYS registers + POR-reset-only AON domain (v1.2 s.7, s.8)
-// Owner: Vijaykumar.   Status: STARTER (works; confirm offsets vs Sheet)
+// Status: STARTER (works; confirm offsets vs Sheet)
 //
 // Offset Register        Bits                                  Reset domain
 //  0x00  RST_CAUSE       [4:0] POR CRIT WDT PMU SW (W1C)        POR-only

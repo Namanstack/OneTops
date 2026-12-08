@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_reset_ctrl.v -- reset controller (v1.2 section 8)
-// Owner: Kartik.   Status: STARTER (works for the smoke test; owner finishes)
+// Status: STARTER (works for the smoke test; owner finishes)
 //
 // Assert immediately, release slowly and in order:
 //   rst_por_n -> rst_aon_n -> rst_sys_n (stretch) -> 2-FF sync on clk_main

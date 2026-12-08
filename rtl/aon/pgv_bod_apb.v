@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_bod_apb.v -- BOD register wrapper around bod_digital (v1.2 section 2)
-// Owner: Bharat.   Status: STARTER (complete logic; check offsets vs sheet)
+// Status: STARTER (complete logic; check offsets vs sheet)
 //
 // Offset  Register    Bits
 //  0x00   BOD_CTRL    [0] WARN_EN (RW, reset 1)   [1] LOCK (RW1S, until reset)

@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_bus.v -- instruction + data bus decoder (v1.2 section 4)
-// Owner: Vijaykumar.   Status: COMPLETE (first version, needs its own tb)
+// Status: COMPLETE (first version, needs its own tb)
 //
 // ---------------- FROZEN BUS PROTOCOL (core team: CONFIRM) ----------------
 // IBUS (pipelined, fixed latency 1, never stalls):

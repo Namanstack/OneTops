@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_core.v -- RV32I 3-stage core WRAPPER (v1.2 section 5)
-// Owner: Naman, Krish.   Status: STUB (ports frozen)
+// Status: STUB (ports frozen)
 //
 // Your existing pipeline goes INSIDE this module. Connect its instruction
 // and data memory ports to IBUS / DBUS (protocol: see pgv_bus.v header)

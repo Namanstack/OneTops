@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_pmu.v -- Power Management Unit (v1.2 sections 1 and 7)
-// Owner: Siddhi.   Status: STUB (ports frozen, body to be written)
+// Status: STUB (ports frozen, body to be written)
 //
 // The stub keeps the chip ACTIVE forever: all clocks on, no sleep.
 //

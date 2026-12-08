@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_apb_decode.v -- AON APB decoder: one master, five slaves (v1.2 s.3)
-// Owner: Sanskriti.   Status: COMPLETE
+// Status: COMPLETE
 // PADDR[11:8]: 0 PMU, 1 WDT, 2 BOD, 3 WT, 4 SYS. Anything else -> PSLVERR.
 // =============================================================================
 `include "pgv_defines.vh"
