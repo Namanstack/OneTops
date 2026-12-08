@@ -1,0 +1,5 @@
+// Placeholder Boot ROM image: one instruction, "j ." (jump to itself).
+// Owner: Sysha. Replace with the real loader built from boot.S:
+//   riscv64-unknown-elf-gcc -march=rv32i -mabi=ilp32 -nostdlib -T boot.ld boot.S -o boot.elf
+//   riscv64-unknown-elf-objcopy -O verilog --verilog-data-width=4 boot.elf boot.hex
+0000006f

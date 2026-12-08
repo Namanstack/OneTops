@@ -1,0 +1,15 @@
+# Simulation outputs
+*.vvp
+*.vcd
+*.fst
+*.gtkw
+sim/*.log
+# Formal outputs
+formal/*/
+# Synthesis outputs
+syn/out/
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
