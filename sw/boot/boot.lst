@@ -1,0 +1,60 @@
+00000000:  40001437   lui   s0, 0x40001               # UART
+00000004:  400004b7   lui   s1, 0x40000               # APB (AON registers)
+00000008:  00010537   lui   a0, 0x10                  # IMEM 0x0001_0000
+0000000c:  4084a283   lw    t0, 0x408(s1)             # SYS_BOOT
+00000010:  0012f293   andi  t0, t0, 1
+00000014:  06029e63   bne   t0, zero, run             # program already in IMEM
+00000018:  05000713   li    a4, 'P'
+0000001c:  084000ef   jal   ra, putc
+00000020:  0ac001ef   jal   gp, get32                 # N
+00000024:  00068593   mv    a1, a3
+00000028:  06058663   beq   a1, zero, bad
+0000002c:  00001337   li    t1, 2049
+00000030:  80130313   
+00000034:  0665f063   bgeu  a1, t1, bad               # more than 8 KB
+00000038:  a5a562b7   li    t0, 0xA5A55A5A            # WDT kick key
+0000003c:  a5a28293   
+00000040:  1054a023   sw    t0, 0x100(s1)
+00000044:  00000613   li    a2, 0                     # checksum
+00000048:  00050813   mv    a6, a0                    # write pointer
+0000004c:  00000793   li    a5, 0                     # words received
+00000050:  00b7de63   bge   a5, a1, words_done
+00000054:  078001ef   jal   gp, get32
+00000058:  00d82023   sw    a3, 0(a6)
+0000005c:  00d60633   add   a2, a2, a3
+00000060:  00480813   addi  a6, a6, 4
+00000064:  00178793   addi  a5, a5, 1
+00000068:  fe9ff06f   j     words
+0000006c:  060001ef   jal   gp, get32                 # checksum from host
+00000070:  02c69263   bne   a3, a2, bad
+00000074:  04b00713   li    a4, 'K'
+00000078:  028000ef   jal   ra, putc
+0000007c:  00100293   li    t0, 1
+00000080:  4054a423   sw    t0, 0x408(s1)             # SYS_BOOT.VALID = 1
+00000084:  a5a562b7   li    t0, 0xA5A55A5A
+00000088:  a5a28293   
+0000008c:  1054a023   sw    t0, 0x100(s1)             # kick WDT once more
+00000090:  00050067   jalr  zero, 0(a0)               # go to IMEM
+00000094:  04500713   li    a4, 'E'
+00000098:  008000ef   jal   ra, putc
+0000009c:  f7dff06f   j     prompt
+000000a0:  00442283   lw    t0, 4(s0)                 # UART_STATUS
+000000a4:  0012f293   andi  t0, t0, 1                 # TX_BUSY
+000000a8:  fe029ce3   bne   t0, zero, putc
+000000ac:  00e42023   sw    a4, 0(s0)                 # UART_DATA
+000000b0:  00008067   ret
+000000b4:  00442283   lw    t0, 4(s0)
+000000b8:  0022f293   andi  t0, t0, 2                 # RX_VALID
+000000bc:  fe028ce3   beq   t0, zero, getc
+000000c0:  00042703   lw    a4, 0(s0)                 # UART_DATA (read clears RX_VALID)
+000000c4:  0ff77713   andi  a4, a4, 0xFF
+000000c8:  00008067   ret
+000000cc:  00000693   li    a3, 0
+000000d0:  00000393   li    t2, 0                     # shift 0, 8, 16, 24
+000000d4:  fe1ff0ef   jal   ra, getc
+000000d8:  00771733   sll   a4, a4, t2
+000000dc:  00e6e6b3   or    a3, a3, a4
+000000e0:  00838393   addi  t2, t2, 8
+000000e4:  02000313   li    t1, 32
+000000e8:  fe63c6e3   blt   t2, t1, g32_loop
+000000ec:  00018067   jalr  zero, 0(gp)

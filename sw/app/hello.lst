@@ -1,0 +1,39 @@
+00010000:  40001437   lui   s0, 0x40001               # UART
+00010004:  400004b7   lui   s1, 0x40000               # APB
+00010008:  04800713   li    a4, 'H'
+0001000c:  07c000ef   jal   ra, putc
+00010010:  04900713   li    a4, 'I'
+00010014:  074000ef   jal   ra, putc
+00010018:  4004a903   lw    s2, 0x400(s1)             # SYS RST_CAUSE
+0001001c:  01f97913   andi  s2, s2, 0x1F
+00010020:  03090713   addi  a4, s2, '0'
+00010024:  064000ef   jal   ra, putc
+00010028:  2084a283   lw    t0, 0x208(s1)             # BOD_STATUS
+0001002c:  0072f293   andi  t0, t0, 7
+00010030:  03028713   addi  a4, t0, '0'
+00010034:  054000ef   jal   ra, putc
+00010038:  20000337   lui   t1, 0x20000               # DMEM test
+0001003c:  000012b7   li    t0, 0x1234
+00010040:  23428293   
+00010044:  00532023   sw    t0, 0(t1)
+00010048:  00032383   lw    t2, 0(t1)
+0001004c:  02539863   bne   t2, t0, fail
+00010050:  02100713   li    a4, '!'
+00010054:  034000ef   jal   ra, putc
+00010058:  01097293   andi  t0, s2, 0x10              # RST_CAUSE.SW already set?
+0001005c:  00029e63   bne   t0, zero, done
+00010060:  00442283   lw    t0, 4(s0)                 # let '!' finish before the reset
+00010064:  0012f293   andi  t0, t0, 1
+00010068:  fe029ce3   bne   t0, zero, wait_tx
+0001006c:  525352b7   li    t0, 0x52535421            # SYS_SWRST key
+00010070:  42128293   
+00010074:  4054a623   sw    t0, 0x40C(s1)
+00010078:  0000006f   j     done
+0001007c:  04600713   li    a4, 'F'
+00010080:  008000ef   jal   ra, putc
+00010084:  ff5ff06f   j     done
+00010088:  00442283   lw    t0, 4(s0)
+0001008c:  0012f293   andi  t0, t0, 1
+00010090:  fe029ce3   bne   t0, zero, putc
+00010094:  00e42023   sw    a4, 0(s0)
+00010098:  00008067   ret

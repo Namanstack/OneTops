@@ -9,7 +9,8 @@
 module pgv_top #(
     parameter N_HOLD      = 256,      // BOD reset-release hold (clk_aon cycles)
     parameter RST_STRETCH = 16,
-    parameter ROM_HEX     = "boot.hex"
+    parameter ROM_HEX     = "boot.hex",
+    parameter UART_DIV    = 868       // clk_main cycles per UART bit at reset (100 MHz / 115200)
 )(
     input  wire       clk_main,
     input  wire       clk_aon,
@@ -109,7 +110,7 @@ module pgv_top #(
         .clk(clk_mem), .en(dmem_en), .we(dmem_we), .be(dmem_be),
         .addr(dmem_addr), .wdata(dmem_wdata), .rdata(dmem_rdata));
 
-    pgv_uart u_uart (
+    pgv_uart #(.BAUD_DIV(UART_DIV)) u_uart (
         .clk_per(clk_per), .rst_sys_n(rst_sys_n),
         .req(uart_req), .we(dbus_we), .be(dbus_be), .addr(dbus_addr[7:0]), .wdata(dbus_wdata),
         .ready(uart_ready), .rdata(uart_rdata), .err(uart_err),
@@ -186,7 +187,7 @@ module pgv_top #(
         .prdata(rd_sys), .pready(rdy_sys), .pslverr(err_sys),
         .rst_cause_set(rst_cause_set), .crit_ok_held(crit_ok_held), .fail_pulse(fail_pulse),
         .sys_rst_active(sys_rst_active), .core_fault(core_fault_a), .core_fault_cause(core_fault_cause),
-        .pmu_state(pmu_state), .res_ready(res_ready),
+        .pmu_state(pmu_state), .res_ready(res_ready), .apb_err_flags(apb_err_flags),
         .sw_rst_req(sw_rst_req), .lockout(lockout), .aon_lock(aon_lock),
         .safe_state(safe_state), .dbg(dbg));
 endmodule

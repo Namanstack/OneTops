@@ -13,3 +13,5 @@ syn/out/
 Thumbs.db
 *.swp
 .vscode/
+# Python
+__pycache__/

@@ -40,17 +40,17 @@ Expected last line: `RESULT: PASS`. Needs Icarus Verilog 11+ and GTKWave.
 | --- | --- | --- | --- |
 | RISC-V core | `core/pgv_core.v` + `core/rv32i_*` | ✅ COMPLETE v1 | `run_core` (31/31) |
 | Brown-out detector | `aon/bod_digital.v` | ✅ COMPLETE v1 | `run_bod` (22/22) |
-| BOD registers | `aon/pgv_bod_apb.v` | 🟡 STARTER: check offsets vs sheet | — |
+| BOD registers | `aon/pgv_bod_apb.v` | ✅ COMPLETE v1 (confirm offsets vs sheet) | `run_bod_apb` (21/21) |
 | Bus + memories | `bus/pgv_bus.v`, `mem/pgv_mems.v` | ✅ COMPLETE v1 (sim models) | `run_smoke` |
 | APB decoder | `aon/pgv_apb_decode.v` | ✅ COMPLETE | `run_smoke` |
-| Reset controller | `clkrst/pgv_reset_ctrl.v` | 🟡 STARTER: finish TODOs + testbench | `run_smoke` |
-| SYS registers | `aon/pgv_sys.v` | 🟡 STARTER: confirm offsets, add APB_STATUS | — |
+| Reset controller | `clkrst/pgv_reset_ctrl.v` | ✅ COMPLETE v1 | `run_reset_ctrl` (22/22) |
+| SYS registers | `aon/pgv_sys.v` | ✅ COMPLETE v1 (confirm offsets vs sheet) | `run_sys` (34/34) |
 | Watchdog | `aon/pgv_wdt.v` | ❌ STUB (tested version ready, upload pending) | — |
 | PMU | `aon/pgv_pmu.v` | ❌ STUB | — |
-| Wake timer | `aon/pgv_wake_timer.v` | ❌ STUB | — |
-| APB bridge | `bus/pgv_apb_bridge.v` | ❌ STUB | — |
-| UART | `periph/pgv_uart.v` | ❌ STUB | — |
-| Boot program | `sw/boot/boot.hex` | ❌ PLACEHOLDER | — |
+| Wake timer | `aon/pgv_wake_timer.v` | ✅ COMPLETE v1 | `run_wake_timer` (18/18) |
+| APB bridge | `bus/pgv_apb_bridge.v` | ✅ COMPLETE v1 | `run_apb_bridge` (4 clock ratios × 17) |
+| UART | `periph/pgv_uart.v` | ✅ COMPLETE v1 | `run_uart` (23/23) |
+| Boot program | `sw/boot/boot.S` → `boot.hex` | ✅ COMPLETE v1: UART loader | `run_top_boot` (14/14) |
 
 Each stub's header has the TODO checklist taken from v1.2.
 
@@ -61,10 +61,25 @@ From the `sim/` folder (Windows: `run_xxx.bat`, Linux/Git Bash: `sh run_xxx.sh`)
 | Script | Tests | Last line must be |
 | --- | --- | --- |
 | `run_smoke` | Whole chip starts up, resets work | `RESULT: PASS` |
+| `run_top_boot` | **Whole chip boots**: boot ROM loads a program over UART, it runs | `RESULT: PASS` |
 | `run_core` | RISC-V core with real bus + memories | `RESULT: PASS` |
 | `run_bod` | Brown-out detector | `RESULT: PASS` |
+| `run_bod_apb` | BOD registers | `RESULT: PASS` |
+| `run_wake_timer` | Wake timer + prescaler | `RESULT: PASS` |
+| `run_uart` | UART TX / RX / errors / loopback | `RESULT: PASS` |
+| `run_apb_bridge` | Core ↔ AON bridge at 4 clock ratios | `RESULT: PASS` (4 times) |
+| `run_reset_ctrl` | Reset controller: every source | `RESULT: PASS` |
+| `run_sys` | SYS registers, POR-only flops, lockout | `RESULT: PASS` |
 
 Extra (needs Python 3): `tb/core_random/run_random.sh 50` runs 50 random programs on the core.
+
+## Boot program (`sw/boot/`)
+
+`boot.S` is a UART program loader. Build: `python3 rvasm.py boot.S boot.hex --words 128` (no RISC-V toolchain needed; `rvasm.py` is a tiny RV32I assembler).
+
+- `SYS_BOOT.VALID = 1` (IMEM already loaded, e.g. after a WDT / software reset) → jump to IMEM `0x0001_0000`.
+- Otherwise: chip sends `P` → host sends N (4 bytes LE), N words, checksum (sum of words) → chip answers `K` and runs the program, or `E` and asks again.
+- `sw/app/hello.S` is the test program used by `run_top_boot`.
 
 ## Bus protocol (core team: confirm)
 

@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // =============================================================================
 // pgv_bod_apb.v -- BOD register wrapper around bod_digital (v1.2 section 2)
-// Status: STARTER (complete logic; check offsets vs sheet)
+// Status: COMPLETE v1 (tb/tb_bod_apb.v passes). Confirm offsets vs sheet.
 //
 // Offset  Register    Bits
 //  0x00   BOD_CTRL    [0] WARN_EN (RW, reset 1)   [1] LOCK (RW1S, until reset)
@@ -13,7 +13,6 @@
 // Writes to CTRL/FILTER are ignored when LOCK=1 or aon_lock=1.
 // TODO(owner):
 //   [ ] Confirm offsets and reset values against the register-map Sheet
-//   [ ] tb/tb_bod_apb.v: lock, W1C, bad address -> PSLVERR
 // =============================================================================
 `include "pgv_defines.vh"
 module pgv_bod_apb #(
