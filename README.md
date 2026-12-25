@@ -27,30 +27,44 @@ Expected last line: `RESULT: PASS`. Needs Icarus Verilog 11+ and GTKWave.
 | `rtl/bus/` | Instruction/data bus decoder, APB bridge |
 | `rtl/periph/` | UART |
 | `rtl/pgv_top.v` | Chip top: every block wired |
-| `tb/` | Testbenches (`tb_top_smoke.v`, `tb_template.v`) |
+| `tb/` | Testbenches: one per block + `tb_top_smoke.v` (whole chip) + `tb_template.v` |
 | `sim/` | `files.f` file list + run scripts |
 | `sw/boot/` | Boot ROM program and `boot.hex` |
 | `formal/` | SymbiYosys `.sby` files |
 
 ## Block status
 
-| File | Status |
-| --- | --- |
-| `aon/pgv_pmu.v` | STUB: write the body |
-| `aon/pgv_wdt.v` | STUB |
-| `aon/pgv_wake_timer.v` | STUB |
-| `clkrst/pgv_reset_ctrl.v` | STARTER: works, finish TODOs + testbench |
-| `aon/bod_digital.v` | PLACEHOLDER: replace with the tested file |
-| `aon/pgv_bod_apb.v` | STARTER: check offsets, add testbench |
-| `aon/pgv_sys.v` | STARTER: confirm offsets, add APB_STATUS |
-| `bus/pgv_bus.v`, `mem/pgv_mems.v` | COMPLETE v1 / sim models |
-| `bus/pgv_apb_bridge.v` | STUB |
-| `periph/pgv_uart.v` | STUB |
-| `aon/pgv_apb_decode.v` | COMPLETE |
-| `core/pgv_core.v` | COMPLETE v1: `tb/tb_core.v` passes (31/31) + random regression |
-| `sw/boot/boot.hex` | PLACEHOLDER |
+✅ done and tested · 🟡 works, needs finishing · ❌ stub (empty, to write)
+
+| Block | File | Status | Test |
+| --- | --- | --- | --- |
+| RISC-V core | `core/pgv_core.v` + `core/rv32i_*` | ✅ COMPLETE v1 | `run_core` (31/31) |
+| Brown-out detector | `aon/bod_digital.v` | ✅ COMPLETE v1 | `run_bod` (22/22) |
+| BOD registers | `aon/pgv_bod_apb.v` | 🟡 STARTER: check offsets vs sheet | — |
+| Bus + memories | `bus/pgv_bus.v`, `mem/pgv_mems.v` | ✅ COMPLETE v1 (sim models) | `run_smoke` |
+| APB decoder | `aon/pgv_apb_decode.v` | ✅ COMPLETE | `run_smoke` |
+| Reset controller | `clkrst/pgv_reset_ctrl.v` | 🟡 STARTER: finish TODOs + testbench | `run_smoke` |
+| SYS registers | `aon/pgv_sys.v` | 🟡 STARTER: confirm offsets, add APB_STATUS | — |
+| Watchdog | `aon/pgv_wdt.v` | ❌ STUB (tested version ready, upload pending) | — |
+| PMU | `aon/pgv_pmu.v` | ❌ STUB | — |
+| Wake timer | `aon/pgv_wake_timer.v` | ❌ STUB | — |
+| APB bridge | `bus/pgv_apb_bridge.v` | ❌ STUB | — |
+| UART | `periph/pgv_uart.v` | ❌ STUB | — |
+| Boot program | `sw/boot/boot.hex` | ❌ PLACEHOLDER | — |
 
 Each stub's header has the TODO checklist taken from v1.2.
+
+## How to run the tests
+
+From the `sim/` folder (Windows: `run_xxx.bat`, Linux/Git Bash: `sh run_xxx.sh`):
+
+| Script | Tests | Last line must be |
+| --- | --- | --- |
+| `run_smoke` | Whole chip starts up, resets work | `RESULT: PASS` |
+| `run_core` | RISC-V core with real bus + memories | `RESULT: PASS` |
+| `run_bod` | Brown-out detector | `RESULT: PASS` |
+
+Extra (needs Python 3): `tb/core_random/run_random.sh 50` runs 50 random programs on the core.
 
 ## Bus protocol (core team: confirm)
 
@@ -61,7 +75,7 @@ Each stub's header has the TODO checklist taken from v1.2.
 ## Team rules
 
 1. **Ports are frozen.** Change a port only after a team review, and update `pgv_top.v` in the same commit.
-2. **One branch per block** (`pmu`, `wdt`, `core` …). Never edit someone else's file.
+2. **One branch per block** (`pmu`, `wdt`, `core` …). Never edit someone else's file. **Delete the branch after it is merged.**
 3. **Merge to `main` only when:**
     - your block testbench prints `RESULT: PASS`;
     - `sim/run_smoke.sh` still prints `RESULT: PASS`;
