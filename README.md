@@ -22,7 +22,7 @@ Expected last line: `RESULT: PASS`. Needs Icarus Verilog 11+ and GTKWave.
 | `rtl/lib/` | 2-FF synchronizer, clock gate |
 | `rtl/clkrst/` | Clock control (3 ICGs), reset controller |
 | `rtl/aon/` | PMU, WDT, wake timer, BOD, SYS registers, APB decoder |
-| `rtl/core/` | RV32I core wrapper |
+| `rtl/core/` | RV32I 3-stage core: `pgv_core.v` (top) + `rv32i_*` submodules |
 | `rtl/mem/` | Boot ROM, IMEM, DMEM models |
 | `rtl/bus/` | Instruction/data bus decoder, APB bridge |
 | `rtl/periph/` | UART |
@@ -47,7 +47,7 @@ Expected last line: `RESULT: PASS`. Needs Icarus Verilog 11+ and GTKWave.
 | `bus/pgv_apb_bridge.v` | STUB |
 | `periph/pgv_uart.v` | STUB |
 | `aon/pgv_apb_decode.v` | COMPLETE |
-| `core/pgv_core.v` | STUB: plug in the existing pipeline |
+| `core/pgv_core.v` | COMPLETE v1: `tb/tb_core.v` passes (31/31) + random regression |
 | `sw/boot/boot.hex` | PLACEHOLDER |
 
 Each stub's header has the TODO checklist taken from v1.2.
