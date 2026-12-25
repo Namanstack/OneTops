@@ -10,6 +10,12 @@
 ../rtl/aon/bod_digital.v
 ../rtl/aon/pgv_bod_apb.v
 ../rtl/aon/pgv_sys.v
++incdir+../rtl/core
+../rtl/core/rv32i_regfile.v
+../rtl/core/rv32i_decoder.v
+../rtl/core/rv32i_alu.v
+../rtl/core/rv32i_lsu.v
+../rtl/core/rv32i_csr.v
 ../rtl/core/pgv_core.v
 ../rtl/mem/pgv_mems.v
 ../rtl/bus/pgv_bus.v
