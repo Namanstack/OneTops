@@ -1,8 +1,13 @@
 `timescale 1ns/1ps
 // bod_digital.v -- Brown-out detector, digital part
+// Review fixes (Dec 2026):
+//   * crit_seen: 'held' falls asynchronously, so it is 2-FF synced before
+//     the falling-edge detect (no metastable flag).
+//   * hold counter width grows with N_HOLD (HOLD_W is now a minimum), so a big
+//     N_HOLD can never leave the chip stuck in reset.
 module bod_digital #(
     parameter integer N_HOLD = 256,   // clocks voltage must stay good before restart
-    parameter integer HOLD_W = 16     // number of bits in the hold counter
+    parameter integer HOLD_W = 16     // minimum bits in the hold counter
 )(
     // ---- clock and resets ----
     input  wire       clk_aon,        // always-on clock (heartbeat)
@@ -89,7 +94,11 @@ module bod_digital #(
     //         for N_HOLD clocks before saying "safe to restart"
     // =========================================================
     // Treat N_HOLD = 0 as 1
-    localparam integer NH = (N_HOLD < 1) ? 1 : N_HOLD;
+    localparam integer NH  = (N_HOLD < 1) ? 1 : N_HOLD;
+    localparam integer NHW = $clog2(NH + 1);
+    localparam integer HW  = (HOLD_W > NHW) ? HOLD_W : NHW;   // counter width
+    localparam integer  NH_M1   = NH - 1;
+    localparam [HW-1:0] NH_LAST = NH_M1[HW-1:0];
 
     // 0 at power-on reset OR while voltage is critical (fast brake).
     // test_mode: ignore vok_crit so chip testing is not disturbed.
@@ -108,14 +117,14 @@ module bod_digital #(
     end
 
     // Count clocks while the voltage stays good
-    reg [HOLD_W-1:0] hold_cnt;
+    reg [HW-1:0]     hold_cnt;
     reg              held;     // 1 = good for N_HOLD clocks
     always @(posedge clk_aon or negedge crit_clr_n) begin
         if (!crit_clr_n) begin
-            hold_cnt <= {HOLD_W{1'b0}};   // all bits 0
+            hold_cnt <= {HW{1'b0}};       // all bits 0
             held     <= 1'b0;             // instantly "not safe"
         end else if (ok_s && !held) begin
-            if (hold_cnt == NH - 1) held     <= 1'b1;
+            if (hold_cnt == NH_LAST) held     <= 1'b1;
             else                    hold_cnt <= hold_cnt + 1'b1;
         end
     end
@@ -136,15 +145,19 @@ module bod_digital #(
 
     // crit_seen: set when "held" falls 1 -> 0 (a critical drop).
     // Reset ONLY by power-on, so the critical reset cannot erase it.
+    // 'held' drops asynchronously -> 2-FF sync before the edge detect.
+    reg [1:0] held_s;
     reg held_d;
     reg crit_seen_r;
     always @(posedge clk_aon or negedge rst_por_n) begin
         if (!rst_por_n) begin
+            held_s      <= 2'b00;
             held_d      <= 1'b0;
             crit_seen_r <= 1'b0;
         end else begin
-            held_d <= held;
-            if (held_d && !held)  crit_seen_r <= 1'b1;   // event wins
+            held_s <= {held_s[0], held};
+            held_d <= held_s[1];
+            if (held_d && !held_s[1]) crit_seen_r <= 1'b1;   // event wins
             else if (crit_seen_clr) crit_seen_r <= 1'b0;
         end
     end
