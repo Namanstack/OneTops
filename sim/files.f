@@ -4,6 +4,8 @@
 ../rtl/clkrst/pgv_clk_ctrl.v
 ../rtl/clkrst/pgv_reset_ctrl.v
 ../rtl/aon/pgv_apb_decode.v
+../rtl/aon/pmu/pmu.sv
+../rtl/aon/pmu/pmu_regs.sv
 ../rtl/aon/pgv_pmu.v
 ../rtl/aon/pgv_wdt.v
 ../rtl/aon/pgv_wake_timer.v

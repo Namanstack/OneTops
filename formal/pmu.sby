@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 14
+cover: mode cover
+cover: depth 45
+
+[engines]
+smtbmc yices
+
+[script]
+read_verilog -sv -formal -DFORMAL pmu.sv
+cover: chparam -set TW 3 -set FW 2 pmu
+prep -top pmu
+
+[files]
+../rtl/aon/pmu/pmu.sv
+pmu_props.svh
