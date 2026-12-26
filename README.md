@@ -46,7 +46,7 @@ Expected last line: `RESULT: PASS`. Needs Icarus Verilog 11+ and GTKWave.
 | Reset controller | `clkrst/pgv_reset_ctrl.v` | ✅ COMPLETE v1 | `run_reset_ctrl` (22/22) |
 | SYS registers | `aon/pgv_sys.v` | ✅ COMPLETE v1 (confirm offsets vs sheet) | `run_sys` (34/34) |
 | Watchdog | `aon/pgv_wdt.v` | ❌ STUB (tested version ready, upload pending) | — |
-| PMU | `aon/pgv_pmu.v` | ❌ STUB | — |
+| PMU | `aon/pgv_pmu.v` + `aon/pmu/*.sv` | 🟡 works; learned wake timeout not done, confirm offsets vs sheet | `run_pmu` (62/62), `run_top_sleep` (36/36), `formal/pmu*.sby` |
 | Wake timer | `aon/pgv_wake_timer.v` | ✅ COMPLETE v1 | `run_wake_timer` (18/18) |
 | APB bridge | `bus/pgv_apb_bridge.v` | ✅ COMPLETE v1 | `run_apb_bridge` (4 clock ratios × 17) |
 | UART | `periph/pgv_uart.v` | ✅ COMPLETE v1 | `run_uart` (23/23) |
@@ -62,6 +62,8 @@ From the `sim/` folder (Windows: `run_xxx.bat`, Linux/Git Bash: `sh run_xxx.sh`)
 | --- | --- | --- |
 | `run_smoke` | Whole chip starts up, resets work | `RESULT: PASS` |
 | `run_top_boot` | **Whole chip boots**: boot ROM loads a program over UART, it runs | `RESULT: PASS` |
+| `run_top_sleep` | **Whole chip sleeps and wakes** under firmware: resets, low voltage, lockout | `RESULT: PASS` |
+| `run_pmu` | PMU states, registers, failures | `RESULT: PASS` |
 | `run_core` | RISC-V core with real bus + memories | `RESULT: PASS` |
 | `run_bod` | Brown-out detector | `RESULT: PASS` |
 | `run_bod_apb` | BOD registers | `RESULT: PASS` |

@@ -1,0 +1,14 @@
+[options]
+mode prove
+depth 4
+
+[engines]
+smtbmc yices
+
+[script]
+read_verilog -sv -formal -DFORMAL pmu_regs.sv
+prep -top pmu_regs
+
+[files]
+../rtl/aon/pmu/pmu_regs.sv
+pmu_regs_props.svh

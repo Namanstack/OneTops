@@ -49,7 +49,8 @@ module pgv_top #(
     wire cpu_quiesced_a, uart_busy_a, core_fault_a, ext_wake_a;   // aon side
     wire [2:0] core_fault_cause;
 
-    pgv_sync2 u_s_halt (.clk(clk_main), .rst_n(rst_sys_n), .d(halt_req),     .q(halt_req_m));
+    // Reset value 1: the core stays halted after reset until the PMU is ACTIVE.
+    pgv_sync2 #(.RST_VAL(1'b1)) u_s_halt (.clk(clk_main), .rst_n(rst_sys_n), .d(halt_req),     .q(halt_req_m));
     pgv_sync2 u_s_quie (.clk(clk_aon),  .rst_n(rst_aon_n), .d(cpu_quiesced), .q(cpu_quiesced_a));
     pgv_sync2 u_s_ubsy (.clk(clk_aon),  .rst_n(rst_aon_n), .d(uart_busy),    .q(uart_busy_a));
     pgv_sync2 u_s_cflt (.clk(clk_aon),  .rst_n(rst_aon_n), .d(core_fault),   .q(core_fault_a));
@@ -148,8 +149,8 @@ module pgv_top #(
     wire [1:0] sleep_class, wdt_stage;
     wire [2:0] pmu_state;
 
-    pgv_pmu u_pmu (
-        .clk_aon(clk_aon), .rst_aon_n(rst_aon_n),
+    pgv_pmu #(.T_WAKE_MIN(RST_STRETCH + 8)) u_pmu (
+        .clk_aon(clk_aon), .rst_aon_n(rst_aon_n), .aon_lock(aon_lock), .sys_rst_active(sys_rst_active),
         .psel(sel_pmu), .penable(penable), .pwrite(pwrite), .paddr(paddr[7:0]), .pwdata(pwdata),
         .prdata(rd_pmu), .pready(rdy_pmu), .pslverr(err_pmu),
         .halt_req(halt_req), .cpu_quiesced(cpu_quiesced_a), .uart_busy(uart_busy_a),
