@@ -3,8 +3,8 @@ logic f_past = 1'b0;
 always @(posedge clk_aon) f_past <= 1'b1;
 always @(*) if (!f_past) assume (!rst_aon_n);
 
-wire [2*TW+TW+FW+4:0] f_cfg = {cfg_t_enter, cfg_t_wake, cfg_t_gap, cfg_attempts, cfg_fail_limit, cfg_wake_en, cfg_bod_sleep};
-wire [2*TW+TW+FW+4:0] f_reg = {r_enter, r_wake, r_gap, r_attempts, r_limit, r_wake_en, r_bod_sleep};
+wire [5*TW+FW+2:0] f_cfg = {cfg_auto_idle_en, cfg_idle_limit, cfg_t_enter, cfg_t_wake, cfg_t_wake_max, cfg_t_gap, cfg_attempts, cfg_fail_limit};
+wire [5*TW+FW+2:0] f_reg = {auto_idle_en, r_idle, r_enter, r_wake, r_max, r_gap, r_attempts, r_limit};
 
 always @(posedge clk_aon) if (f_past && rst_aon_n && $past(rst_aon_n)) begin
     // G1: exactly what the PMU proof assumes about its settings.
@@ -16,8 +16,8 @@ always @(posedge clk_aon) if (f_past && rst_aon_n && $past(rst_aon_n)) begin
     // G4: an event is always recorded, even during a clear.
     g4_event: assert ((sticky & $past(sticky_set)) == $past(sticky_set));
     // G5: a flag is cleared only by writing 1 to that flag.
-    g5_clear: assert (($past(sticky) & ~sticky & ~$past(pwdata[12:8])) == '0);
-    if ($past(sticky) & ~sticky) g5_addr: assert ($past(psel && penable && pwrite && paddr == 8'h04));
+    g5_clear: assert (($past(sticky) & ~sticky & ~$past(pwdata[11:8])) == '0);
+    if ($past(sticky) & ~sticky) g5_addr: assert ($past(psel && penable && pwrite && paddr == 8'h08));
 end
 
 always @(*) if (rst_aon_n) begin
@@ -25,7 +25,7 @@ always @(*) if (rst_aon_n) begin
     if (pslverr) g6_err: assert (!wr && !sw_sleep_req && wake_pend_clr == '0 && (pwrite || prdata == '0));
     g6_ready: assert (pready);
     // G7: only a legal class can reach the PMU.
-    if (sw_sleep_req) g7_class: assert (sw_sleep_class == 2'b01 || sw_sleep_class == 2'b10);
+    if (sw_sleep_req) g7_class: assert (sw_sleep_class != 2'b00);
     // G8: nothing happens outside an access.
     if (!(psel && penable)) g8_quiet: assert (!wr && !pslverr && !sw_sleep_req);
 end

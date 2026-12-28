@@ -23,15 +23,17 @@ loop:
     lw    t0, 20(s3)
     sw    t0, 0x300(s1)             # WT_CTRL
     li    t0, 7
-    sw    t0, 0x008(s1)             # clear old wake events
+    sw    t0, 0x030(s1)             # clear old wake events
     li    t0, 0x1F00
-    sw    t0, 0x004(s1)             # clear flags, WOKE included
-    sw    s2, 0x000(s1)             # sleep
+    sw    t0, 0x008(s1)             # clear flags, WOKE included
+    sw    s2, 0x004(s1)             # sleep
 wait:
-    lw    t0, 0x004(s1)
+    lw    t0, 0x008(s1)
     srli  t1, t0, 11
     andi  t1, t1, 1
     beq   t1, zero, wait
+    lw    t0, 0x028(s1)
+    slli  t0, t0, 4
     sw    t0, 12(s3)
     lw    t0, 16(s3)
     addi  t0, t0, 1

@@ -33,7 +33,7 @@ module tb_top_sleep;
     always @(posedge clk_main) begin
         cpu_on_d <= dut.u_clk.cpu_en_s & dut.rst_sys_n;
         if (cpu_on_d && dut.rst_sys_n && !dut.u_clk.cpu_en_s &&
-            !(dut.u_core.cpu_quiesced && dut.halt_req_m) && !dut.u_pmu.u_fsm.dirty) unsafe = unsafe + 1;
+            !(dut.u_core.cpu_quiesced && dut.halt_req_m)) unsafe = unsafe + 1;
         // the core must not start before the PMU says ACTIVE
         if (dut.rst_sys_n && dut.ibus_req && dut.u_core.pc_f == 0 && dut.pmu_state != `PMU_ACTIVE) early = early + 1;
     end
@@ -60,7 +60,7 @@ module tb_top_sleep;
 
     initial begin
         if ($test$plusargs("vcd")) begin $dumpfile("tb_top_sleep.vcd"); $dumpvars(0, tb_top_sleep); end
-        $readmemh("../sw/app/sleep.hex", dut.u_imem.mem, 0, 29);
+        $readmemh("../sw/app/sleep.hex", dut.u_imem.mem, 0, 31);
         chip_on; check(dut.u_dmem.mem[0] == 1 && dut.pmu_state == `PMU_ACTIVE, "T1 chip boots, firmware runs");
         alive("T1 heartbeat");
 
@@ -86,7 +86,7 @@ module tb_top_sleep;
         vok_warn = 1; wait_st(`PMU_ACTIVE, 100, "T5 recovers"); alive("T5 same program continues");
         check(dut.u_dmem.mem[0] == 2,                                            "T5 no reboot");
 
-        force dut.cpu_quiesced_a = 1'b0; vok_warn = 0; wait_st(`PMU_SLEEP, 200, "T6 silent core: forced stop");
+        force dut.cpu_quiesced_a = 1'b0; vok_warn = 0; n=0; while (dut.cpu_en && n<200) begin aon(1); n=n+1; end check(!dut.cpu_en && !dut.rst_sys_n, "T6 silent core: stopped only under reset");
         release dut.cpu_quiesced_a; vok_warn = 1; aon(60); wait_st(`PMU_ACTIVE, 100, "T6 recovers"); aon(60);
         check(dut.u_dmem.mem[0] == 3 && dut.u_sys.rst_cause[`RC_PMU],            "T6 through a PMU reset"); alive("T6 heartbeat");
 
