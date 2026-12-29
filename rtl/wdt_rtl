@@ -1,769 +1,150 @@
+`timescale 1ns/1ps
+// =============================================================================
+// pgv_wdt.v -- Windowed watchdog, 3 stages (v1.2 section 6)
+//   Stage 0 OK -> 1 warning -> 2 wake request -> 3 one-cycle reset request -> 0
+//   One counter serves all modes (active / sleep-supervisor / wake-grace).
+// =============================================================================
+`include "pgv_defines.vh"
+module pgv_wdt (
+    input  wire        clk_aon,
+    input  wire        rst_aon_n,
 
-module powerguard_wdt #(
-    // Timer values are measured in clk_aon tick pulses.
-    // Replace these provisional values after timing sign-off.
+    input  wire        psel,
+    input  wire        penable,
+    input  wire        pwrite,
+    input  wire [7:0]  paddr,
+    input  wire [31:0] pwdata,
+    output wire [31:0] prdata,
+    output wire        pready,
+    output wire        pslverr,
 
-    parameter logic [23:0] WIN_OPEN_RESET   = 24'd250,
-    parameter logic [23:0] T_KICK_RESET     = 24'd1000,
-    parameter logic [23:0] T_S2_RESET       = 24'd1000,
-    parameter logic [23:0] T_S3_RESET       = 24'd1000,
-    parameter logic [23:0] T_GRACE_RESET    = 24'd250,
+    input  wire        tick,           // prescaled tick from wake timer
+    input  wire        sleep_req,      // from PMU
+    input  wire [1:0]  sleep_class,
+    output wire        sleep_ack,
+    input  wire        wake_start,     // from PMU, pulse
+    input  wire        core_fault,     // synced
 
-    parameter logic [23:0] SLEEP_TO0_RESET  = 24'd1000,
-    parameter logic [23:0] SLEEP_TO1_RESET  = 24'd2000,
-    parameter logic [23:0] SLEEP_TO2_RESET  = 24'd4000
-)(
-    // =================================================
-    // CLOCK AND RESET
-    // =================================================
-
-    input  logic        clk_aon,
-    input  logic        rst_aon_n,
-    input  logic        rst_sys_n,
-
-    // One-cycle pulse synchronous to clk_aon.
-    input  logic        tick,
-
-    // =================================================
-    // PMU INTERFACE
-    // =================================================
-
-    input  logic        sleep_req,
-    input  logic        sleep_active,
-    input  logic [1:0]  sleep_class,
-    input  logic        wake_start,
-
-    output logic        sleep_ack,
-    output logic        wdt_wake_req,
-
-    // =================================================
-    // CPU INTERFACE
-    // =================================================
-
-    input  logic        core_fault,
-
-    // =================================================
-    // APB3 SLAVE INTERFACE
-    // PADDR contains the local WDT register offset.
-    // =================================================
-
-    input  logic        PSEL,
-    input  logic        PENABLE,
-    input  logic        PWRITE,
-    input  logic [7:0]  PADDR,
-    input  logic [31:0] PWDATA,
-
-    output logic [31:0] PRDATA,
-    output logic        PREADY,
-    output logic        PSLVERR,
-
-    // =================================================
-    // RESET CONTROLLER INTERFACE
-    // =================================================
-
-    output logic        wdt_rst_req
+    output wire        wdt_wake_req,   // stage 2 -> PMU
+    output wire        wdt_rst_req,    // stage 3 -> reset controller
+    output wire [1:0]  wdt_stage
 );
-
-    // =================================================
-    // 1. REGISTER MAP
-    // Local offsets; global addresses are assigned
-    // by the SoC integration team.
-    // =================================================
-
-    localparam logic [7:0] ADDR_WIN_OPEN = 8'h00;
-    localparam logic [7:0] ADDR_T_KICK   = 8'h04;
-    localparam logic [7:0] ADDR_T_S2     = 8'h08;
-    localparam logic [7:0] ADDR_T_S3     = 8'h0C;
-    localparam logic [7:0] ADDR_T_GRACE  = 8'h10;
-
-    localparam logic [7:0] ADDR_SLEEP0   = 8'h14;
-    localparam logic [7:0] ADDR_SLEEP1   = 8'h18;
-    localparam logic [7:0] ADDR_SLEEP2   = 8'h1C;
-
-    localparam logic [7:0] ADDR_WDT_KICK = 8'h20;
-    localparam logic [7:0] ADDR_STATUS   = 8'h24;
-
-    localparam logic [31:0] KICK_KEY =
-                                      32'hA5A5_5A5A;
-
-    // =================================================
-    // 2. ESCALATION STAGES
-    // =================================================
-
-    localparam logic [1:0] STAGE0 = 2'd0;
-    localparam logic [1:0] STAGE1 = 2'd1;
-    localparam logic [1:0] STAGE2 = 2'd2;
-    localparam logic [1:0] STAGE3 = 2'd3;
-
-    logic [1:0] stage;
-
-    // =================================================
-    // 3. CONFIGURATION REGISTERS
-    // =================================================
-
-    logic [23:0] win_open;
-    logic [23:0] t_kick;
-    logic [23:0] t_s2;
-    logic [23:0] t_s3;
-    logic [23:0] t_grace;
-
-    logic [23:0] sleep_to0;
-    logic [23:0] sleep_to1;
-    logic [23:0] sleep_to2;
-
-    // =================================================
-    // 4. TIMER COUNTERS
-    // =================================================
-
-    logic [23:0] active_count;
-    logic [23:0] escalation_count;
-    logic [23:0] sleep_count;
-    logic [23:0] grace_count;
-
-    logic [23:0] selected_sleep_timeout;
-
-    // =================================================
-    // 5. STATUS FLAGS
-    // =================================================
-
-    logic s1_flag;
-    logic esc_seen;
-    logic bad_kick;
-
-    logic wake_grace_active;
-
-    // =================================================
-    // 6. APB CONTROL
-    // =================================================
-
-    logic apb_access;
-    logic apb_write;
-    logic kick_write;
-    logic status_write;
-
-    assign PREADY     = 1'b1;
-    assign apb_access = PSEL && PENABLE;
-
-    // -------------------------------------------------
-    // APB access validation
-    // -------------------------------------------------
-
-    always_comb begin
-
-        PSLVERR = 1'b0;
-
-        if (apb_access) begin
-
-            // Reject unaligned register accesses.
-            if (PADDR[1:0] != 2'b00) begin
-                PSLVERR = 1'b1;
-            end
-
-            else begin
-
-                case (PADDR)
-
-                    ADDR_WIN_OPEN: begin
-                        // WIN_OPEN must be less than T_KICK.
-                        if (!PWRITE ||
-                            PWDATA[31:24] != 8'h00 ||
-                            PWDATA[23:0] >= t_kick)
-                            PSLVERR = 1'b1;
-                    end
-
-                    ADDR_T_KICK: begin
-                        // T_KICK must be nonzero and
-                        // greater than WIN_OPEN.
-                        if (!PWRITE ||
-                            PWDATA[31:24] != 8'h00 ||
-                            PWDATA[23:0] == 24'd0 ||
-                            PWDATA[23:0] <= win_open)
-                            PSLVERR = 1'b1;
-                    end
-
-                    ADDR_T_S2,
-                    ADDR_T_S3,
-                    ADDR_T_GRACE,
-                    ADDR_SLEEP0,
-                    ADDR_SLEEP1,
-                    ADDR_SLEEP2: begin
-
-                        if (!PWRITE ||
-                            PWDATA[31:24] != 8'h00 ||
-                            PWDATA[23:0] == 24'd0)
-                            PSLVERR = 1'b1;
-
-                    end
-
-                    ADDR_WDT_KICK: begin
-                        // Any 32-bit value can be written.
-                        // Incorrect key is handled as a fault.
-                        if (!PWRITE)
-                            PSLVERR = 1'b1;
-                    end
-
-                    ADDR_STATUS: begin
-                        // Status supports reads and W1C writes.
-                        PSLVERR = 1'b0;
-                    end
-
-                    default: begin
-                        PSLVERR = 1'b1;
-                    end
-
-                endcase
-            end
-        end
-    end
-
-    assign apb_write = apb_access &&
-                       PWRITE &&
-                       PREADY &&
-                       !PSLVERR;
-
-    assign kick_write = apb_write &&
-                        (PADDR == ADDR_WDT_KICK);
-
-    assign status_write = apb_write &&
-                          (PADDR == ADDR_STATUS);
-
-    // =================================================
-    // 7. APB READ MULTIPLEXER
-    //
-    // STATUS:
-    // [1:0] Stage
-    // [2]   Stage-1 flag
-    // [3]   Escalation seen
-    // [4]   Bad kick
-    // [5]   Wake-grace active
-    // =================================================
-
-    always_comb begin
-
-        PRDATA = 32'h0000_0000;
-
-        case (PADDR)
-
-            ADDR_WIN_OPEN:
-                PRDATA = {8'h00, win_open};
-
-            ADDR_T_KICK:
-                PRDATA = {8'h00, t_kick};
-
-            ADDR_T_S2:
-                PRDATA = {8'h00, t_s2};
-
-            ADDR_T_S3:
-                PRDATA = {8'h00, t_s3};
-
-            ADDR_T_GRACE:
-                PRDATA = {8'h00, t_grace};
-
-            ADDR_SLEEP0:
-                PRDATA = {8'h00, sleep_to0};
-
-            ADDR_SLEEP1:
-                PRDATA = {8'h00, sleep_to1};
-
-            ADDR_SLEEP2:
-                PRDATA = {8'h00, sleep_to2};
-
-            ADDR_STATUS: begin
-
-                PRDATA[1:0] = stage;
-                PRDATA[2]   = s1_flag;
-                PRDATA[3]   = esc_seen;
-                PRDATA[4]   = bad_kick;
-                PRDATA[5]   = wake_grace_active;
-
-            end
-
-            default:
-                PRDATA = 32'h0000_0000;
-
-        endcase
-    end
-
-    // =================================================
-    // 8. SLEEP TIMEOUT SELECTION
-    // =================================================
-
-    always_comb begin
-
-        case (sleep_class)
-
-            2'b00:
-                selected_sleep_timeout = sleep_to0;
-
-            2'b01:
-                selected_sleep_timeout = sleep_to1;
-
-            2'b10:
-                selected_sleep_timeout = sleep_to2;
-
-            default:
-                selected_sleep_timeout = sleep_to2;
-
-        endcase
-
-    end
-
-    // =================================================
-    // 9. EXTERNAL OUTPUTS
-    // =================================================
-
-    // PMU may enter sleep only when the WDT is healthy.
-    assign sleep_ack = sleep_req &&
-                       (stage == STAGE0) &&
-                       !core_fault &&
-                       !wake_grace_active;
-
-    // Stage 2 requests CPU wake-up through the PMU.
-    assign wdt_wake_req = (stage == STAGE2);
-
-    // Stage 3 requests reset from the reset controller.
-    assign wdt_rst_req = (stage == STAGE3);
-
-    // =================================================
-    // 10. MAIN SEQUENTIAL LOGIC
-    // =================================================
-
-    always_ff @(posedge clk_aon or negedge rst_aon_n) begin
-
+    // Register index = paddr[5:2] (indexes 0..7 are the time limits)
+    localparam WIN = 0, TKICK = 1, TS2 = 2, TS3 = 3, GRACE = 4, SL0 = 5, SL1 = 6, SL2 = 7;
+    localparam [3:0] KICK = 8, STATUS = 9;           // offsets 0x20, 0x24
+
+    reg [23:0] cfg [0:7];
+    reg [23:0] count;                                // ticks in the current phase
+    reg [1:0]  stage;
+    reg        grace, sleeping, fault_q, rst_q;
+    reg        s1_flag, esc_seen, bad_kick;
+
+    // ---------------- APB ----------------
+    wire [3:0] idx    = paddr[5:2];
+    wire       access = psel & penable;
+    wire       mapped = (paddr[1:0] == 2'b00) && (paddr <= 8'h24);
+    wire       wr     = access & pwrite & mapped;
+    wire       kick   = wr && (idx == KICK);
+    wire       good   = kick && (pwdata == `PGV_WDT_KICK_KEY);
+    wire       clr    = wr && (idx == STATUS);       // write 1 to clear
+
+    assign pready  = 1'b1;
+    assign pslverr = access & ~mapped;
+    assign prdata  = !mapped        ? 32'h0 :
+                     (idx <= SL2)   ? {8'h0, cfg[idx[2:0]]} :
+                     (idx == STATUS)? {26'h0, grace, bad_kick, esc_seen, s1_flag, stage} :
+                                      32'h0;         // WDT_KICK is write-only
+
+    // Saturate: 0 -> 1, too large -> 24-bit maximum, and keep WIN_OPEN < T_KICK
+    wire [23:0] sat = (|pwdata[31:24]) ? 24'hFF_FFFF :
+                      (pwdata[23:0] == 0) ? 24'd1 : pwdata[23:0];
+    wire [23:0] wval = (idx == WIN   && sat >= cfg[TKICK]) ? cfg[TKICK] - 24'd1 :
+                       (idx == TKICK && sat <= cfg[WIN])   ? cfg[WIN] + 24'd1   : sat;
+
+    // ---------------- Outputs ----------------
+    assign sleep_ack    = sleep_req && (stage == 2'd0);
+    assign wdt_wake_req = (stage == 2'd2);
+    assign wdt_rst_req  = rst_q;       // from a flop: the reset controller uses it asynchronously
+    assign wdt_stage    = stage;
+
+    // ---------------- Timing ----------------
+    wire hold       = sleep_req && (sleep_class == `SLP_DEEP);   // low-supply hold
+    wire fault_rise = core_fault & ~fault_q;
+
+    wire [23:0] sleep_lim = (sleep_class == `SLP_IDLE)  ? cfg[SL0] :
+                            (sleep_class == `SLP_SLEEP) ? cfg[SL1] : cfg[SL2];
+    wire [23:0] limit = grace         ? cfg[GRACE] :
+                        (stage == 1)  ? cfg[TS2] :
+                        (stage == 2)  ? cfg[TS3] :
+                        sleeping      ? sleep_lim  : cfg[TKICK];
+    wire expired = tick && ({1'b0, count} + 25'd1 >= {1'b0, limit});
+
+    always @(posedge clk_aon or negedge rst_aon_n) begin
         if (!rst_aon_n) begin
+            cfg[WIN] <= 24'd1024;   cfg[TKICK] <= 24'd4096;
+            cfg[TS2] <= 24'd4096;   cfg[TS3]   <= 24'd4096;
+            cfg[GRACE] <= 24'd8192; cfg[SL0]   <= 24'd16384;
+            cfg[SL1] <= 24'd65536;  cfg[SL2]   <= 24'd262144;
+            count <= 0; stage <= 0; grace <= 0; sleeping <= 0;
+            fault_q <= 0; rst_q <= 0;
+            s1_flag <= 0; esc_seen <= 0; bad_kick <= 0;
+        end else begin
+            fault_q <= core_fault;
+            rst_q   <= 0;                            // so the request lasts one cycle
 
-            // -----------------------------------------
-            // Configuration reset
-            // -----------------------------------------
+            if (wr && idx <= SL2) cfg[idx[2:0]] <= wval;
 
-            win_open  <= WIN_OPEN_RESET;
-            t_kick    <= T_KICK_RESET;
-            t_s2      <= T_S2_RESET;
-            t_s3      <= T_S3_RESET;
-            t_grace   <= T_GRACE_RESET;
-
-            sleep_to0 <= SLEEP_TO0_RESET;
-            sleep_to1 <= SLEEP_TO1_RESET;
-            sleep_to2 <= SLEEP_TO2_RESET;
-
-            // -----------------------------------------
-            // FSM reset
-            // -----------------------------------------
-
-            stage <= STAGE0;
-
-            // -----------------------------------------
-            // Counter reset
-            // -----------------------------------------
-
-            active_count      <= 24'd0;
-            escalation_count  <= 24'd0;
-            sleep_count       <= 24'd0;
-            grace_count       <= 24'd0;
-
-            // -----------------------------------------
-            // Mode reset
-            // -----------------------------------------
-
-            wake_grace_active <= 1'b0;
-
-            // -----------------------------------------
-            // Status reset
-            // -----------------------------------------
-
-            s1_flag  <= 1'b0;
-            esc_seen <= 1'b0;
-            bad_kick <= 1'b0;
-
-        end
-
-        // System reset rearms the watchdog.
-        // Sticky diagnostic flags are retained.
-        else if (!rst_sys_n) begin
-
-            stage <= STAGE0;
-
-            active_count     <= 24'd0;
-            escalation_count <= 24'd0;
-            sleep_count      <= 24'd0;
-            grace_count      <= 24'd0;
-
-            wake_grace_active <= 1'b0;
-
-        end
-
-        else begin
-
-            // -----------------------------------------
-            // A. APB CONFIGURATION WRITES
-            // -----------------------------------------
-
-            if (apb_write) begin
-
-                case (PADDR)
-
-                    ADDR_WIN_OPEN:
-                        win_open <= PWDATA[23:0];
-
-                    ADDR_T_KICK:
-                        t_kick <= PWDATA[23:0];
-
-                    ADDR_T_S2:
-                        t_s2 <= PWDATA[23:0];
-
-                    ADDR_T_S3:
-                        t_s3 <= PWDATA[23:0];
-
-                    ADDR_T_GRACE:
-                        t_grace <= PWDATA[23:0];
-
-                    ADDR_SLEEP0:
-                        sleep_to0 <= PWDATA[23:0];
-
-                    ADDR_SLEEP1:
-                        sleep_to1 <= PWDATA[23:0];
-
-                    ADDR_SLEEP2:
-                        sleep_to2 <= PWDATA[23:0];
-
-                    default: begin
-                    end
-
-                endcase
+            // Clear first: a new event later in this block wins
+            if (clr) begin
+                if (pwdata[2]) s1_flag  <= 0;
+                if (pwdata[3]) esc_seen <= 0;
+                if (pwdata[4]) bad_kick <= 0;
             end
 
-            // -----------------------------------------
-            // B. STATUS REGISTER W1C
-            // -----------------------------------------
-
-            if (status_write) begin
-
-                if (PWDATA[2])
-                    s1_flag <= 1'b0;
-
-                if (PWDATA[3])
-                    esc_seen <= 1'b0;
-
-                if (PWDATA[4])
-                    bad_kick <= 1'b0;
-
-            end
-
-            // -----------------------------------------
-            // C. IMMEDIATE CPU FAULT
-            // -----------------------------------------
-
-            if (core_fault) begin
-
-                stage <= STAGE3;
-
-                esc_seen <= 1'b1;
-
-                escalation_count <= 24'd0;
-
-                wake_grace_active <= 1'b0;
-
-                active_count <= 24'd0;
-                sleep_count  <= 24'd0;
-                grace_count  <= 24'd0;
-
-            end
-
-            // -----------------------------------------
-            // D. WAKE EVENT
-            // -----------------------------------------
-
-            else if (wake_start) begin
-
-                wake_grace_active <= 1'b1;
-
-                grace_count <= 24'd0;
-
-                sleep_count <= 24'd0;
-                active_count <= 24'd0;
-                escalation_count <= 24'd0;
-
-            end
-
-            // -----------------------------------------
-            // E. WAKE-GRACE MODE
-            // -----------------------------------------
-
-            else if (wake_grace_active) begin
-
-                // Correct key recovers the watchdog.
-                // Normal kick window is bypassed.
-                if (kick_write && PWDATA == KICK_KEY) begin
-
-                    stage <= STAGE0;
-
-                    active_count <= 24'd0;
-                    escalation_count <= 24'd0;
-                    grace_count <= 24'd0;
-
-                    wake_grace_active <= 1'b0;
-
+            // Priority: top to bottom
+            if (stage == 2'd3) begin                 // reset requested: start again
+                stage <= 0; count <= 0; grace <= 0; sleeping <= 0;
+            end else if (fault_rise) begin            // immediate, even in low-supply hold
+                stage <= 3; rst_q <= 1; esc_seen <= 1;
+                count <= 0; grace <= 0;
+            end else if (hold) begin                 // PMU holds the chip down
+                stage <= 0; count <= 0; grace <= 0; sleeping <= 0;
+            end else if (wake_start) begin           // stage is kept: no free recovery
+                grace <= 1; count <= 0;
+            end else if (kick) begin
+                if (!good) begin                     // wrong key
+                    bad_kick <= 1;
+                    if (stage == 0) begin
+                        stage <= 1; count <= 0; grace <= 0;
+                        s1_flag <= 1; esc_seen <= 1;
+                    end
+                end else if (stage == 0 && !grace && !sleeping && count < cfg[WIN]) begin
+                    stage <= 1; count <= 0;          // early kick
+                    s1_flag <= 1; esc_seen <= 1; bad_kick <= 1;
+                end else begin                       // valid kick / recovery
+                    if (stage == 0 && !grace && !sleeping && count >= cfg[TKICK]) begin
+                        stage <= 1;                  // late (T_KICK was lowered)
+                        s1_flag <= 1; esc_seen <= 1; bad_kick <= 1;
+                    end else
+                        stage <= 0;
+                    count <= 0; grace <= 0;
                 end
-
-                // Incorrect key during wake grace.
-                else if (kick_write && PWDATA != KICK_KEY) begin
-
-                    stage <= STAGE1;
-
-                    s1_flag <= 1'b1;
-                    esc_seen <= 1'b1;
-                    bad_kick <= 1'b1;
-
-                    escalation_count <= 24'd0;
-                    grace_count <= 24'd0;
-
-                    wake_grace_active <= 1'b0;
-
+            end else if (sleep_ack && !sleeping) begin   // sleep granted: ends wake grace
+                sleeping <= 1; count <= 0; grace <= 0;
+            end else if (!sleep_req && sleeping) begin   // sleep over
+                sleeping <= 0;
+                if (stage == 0) count <= 0;
+            end else if (expired) begin
+                count <= 0; grace <= 0; esc_seen <= 1;
+                if (stage == 0 && sleeping && !grace)
+                    stage <= 2;                      // slept too long: wake the CPU
+                else begin
+                    stage <= stage + 2'd1;
+                    if (stage == 0) s1_flag <= 1;
+                    rst_q <= (stage == 2'd2);
                 end
-
-                else if (tick) begin
-
-                    if ((grace_count + 24'd1) >= t_grace) begin
-
-                        stage <= STAGE1;
-
-                        s1_flag <= 1'b1;
-                        esc_seen <= 1'b1;
-
-                        escalation_count <= 24'd0;
-                        grace_count <= 24'd0;
-
-                        wake_grace_active <= 1'b0;
-
-                    end
-
-                    else begin
-
-                        grace_count <= grace_count + 24'd1;
-
-                    end
-                end
-            end
-
-            // -----------------------------------------
-            // F. SLEEP-SUPERVISOR MODE
-            // -----------------------------------------
-
-            else if (sleep_active && stage == STAGE0) begin
-
-                if (tick) begin
-
-                    if ((sleep_count + 24'd1) >=
-                        selected_sleep_timeout) begin
-
-                        // Sleep timeout goes directly to Stage 2.
-                        stage <= STAGE2;
-
-                        esc_seen <= 1'b1;
-
-                        escalation_count <= 24'd0;
-                        sleep_count <= 24'd0;
-
-                    end
-
-                    else begin
-
-                        sleep_count <= sleep_count + 24'd1;
-
-                    end
-                end
-            end
-
-            // -----------------------------------------
-            // G. EXIT SLEEP SUPERVISION
-            // -----------------------------------------
-
-            else if (!sleep_active && stage == STAGE0) begin
-
-                if (sleep_count != 24'd0) begin
-
-                    sleep_count <= 24'd0;
-                    active_count <= 24'd0;
-
-                end
-            end
-
-            // -----------------------------------------
-            // H. ACTIVE MODE: STAGE 0
-            // -----------------------------------------
-
-            else if (!sleep_active &&
-                     !wake_grace_active &&
-                     !wake_start &&
-                     stage == STAGE0) begin
-
-                if (kick_write) begin
-
-                    // Wrong key.
-                    if (PWDATA != KICK_KEY) begin
-
-                        stage <= STAGE1;
-
-                        s1_flag <= 1'b1;
-                        esc_seen <= 1'b1;
-                        bad_kick <= 1'b1;
-
-                        escalation_count <= 24'd0;
-
-                    end
-
-                    // Kick before window opens.
-                    else if (active_count < win_open) begin
-
-                        stage <= STAGE1;
-
-                        s1_flag <= 1'b1;
-                        esc_seen <= 1'b1;
-                        bad_kick <= 1'b1;
-
-                        escalation_count <= 24'd0;
-
-                    end
-
-                    // Kick inside valid window.
-                    else if (active_count < t_kick) begin
-
-                        active_count <= 24'd0;
-
-                    end
-
-                    // Late kick.
-                    else begin
-
-                        stage <= STAGE1;
-
-                        s1_flag <= 1'b1;
-                        esc_seen <= 1'b1;
-                        bad_kick <= 1'b1;
-
-                        escalation_count <= 24'd0;
-
-                    end
-                end
-
-                else if (tick) begin
-
-                    if ((active_count + 24'd1) >= t_kick) begin
-
-                        stage <= STAGE1;
-
-                        s1_flag <= 1'b1;
-                        esc_seen <= 1'b1;
-
-                        escalation_count <= 24'd0;
-
-                    end
-
-                    else begin
-
-                        active_count <= active_count + 24'd1;
-
-                    end
-                end
-            end
-
-            // -----------------------------------------
-            // I. STAGE 1: WARNING / RECOVERY
-            // -----------------------------------------
-
-            else if (stage == STAGE1) begin
-
-                // Correct key allows recovery.
-                if (kick_write && PWDATA == KICK_KEY) begin
-
-                    stage <= STAGE0;
-
-                    active_count <= 24'd0;
-                    escalation_count <= 24'd0;
-
-                end
-
-                else if (kick_write && PWDATA != KICK_KEY) begin
-
-                    bad_kick <= 1'b1;
-
-                end
-
-                else if (tick) begin
-
-                    if ((escalation_count + 24'd1) >= t_s2) begin
-
-                        stage <= STAGE2;
-
-                        escalation_count <= 24'd0;
-
-                        esc_seen <= 1'b1;
-
-                    end
-
-                    else begin
-
-                        escalation_count <= escalation_count + 24'd1;
-
-                    end
-                end
-            end
-
-            // -----------------------------------------
-            // J. STAGE 2: WAKE REQUEST / RECOVERY
-            // -----------------------------------------
-
-            else if (stage == STAGE2) begin
-
-                // Correct key allows recovery before reset.
-                if (kick_write && PWDATA == KICK_KEY) begin
-
-                    stage <= STAGE0;
-
-                    active_count <= 24'd0;
-                    escalation_count <= 24'd0;
-
-                end
-
-                else if (kick_write && PWDATA != KICK_KEY) begin
-
-                    bad_kick <= 1'b1;
-
-                end
-
-                else if (tick) begin
-
-                    if ((escalation_count + 24'd1) >= t_s3) begin
-
-                        stage <= STAGE3;
-
-                        escalation_count <= 24'd0;
-
-                        esc_seen <= 1'b1;
-
-                    end
-
-                    else begin
-
-                        escalation_count <= escalation_count + 24'd1;
-
-                    end
-                end
-            end
-
-            // -----------------------------------------
-            // K. STAGE 3: RESET REQUEST
-            // -----------------------------------------
-
-            else if (stage == STAGE3) begin
-
-                // Reset request stays asserted until
-                // the reset controller asserts rst_sys_n low.
-                esc_seen <= 1'b1;
-
-            end
-
+            end else if (tick)
+                count <= count + 24'd1;
         end
     end
-
 endmodule
